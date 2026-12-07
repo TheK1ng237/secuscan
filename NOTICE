@@ -1,0 +1,29 @@
+secscan - Outil d'audit de sécurité passif pour applications web
+Copyright 2024-2026 Votre Nom <vous@example.com>
+
+Ce produit inclut du logiciel développé par le projet secscan
+(https://github.com/votre-org/secscan).
+
+Ce logiciel est distribué sous la licence Apache-2.0 WITH Commons-Clause-1.0.
+Voir le fichier LICENSE pour les termes complets.
+
+---
+
+Composants tiers utilisés (licences respectives) :
+
+- typer (MIT) - https://github.com/fastapi/typer
+- pydantic (MIT) - https://github.com/pydantic/pydantic
+- pydantic-settings (MIT) - https://github.com/pydantic/pydantic-settings
+- httpx (BSD-3-Clause) - https://github.com/encode/httpx
+- dnspython (BSD-2-Clause) - https://github.com/rthalley/dnspython
+- cryptography (Apache-2.0 / BSD-3-Clause) - https://github.com/pyca/cryptography
+- jinja2 (BSD-3-Clause) - https://github.com/pallets/jinja
+- structlog (Apache-2.0 / MIT) - https://github.com/hynek/structlog
+- google-genai (Apache-2.0) - https://github.com/google-gemini/generative-ai-python
+- python-dotenv (BSD-3-Clause) - https://github.com/theskumar/python-dotenv
+- pytest (MIT) - https://github.com/pytest-dev/pytest
+- ruff (MIT) - https://github.com/astral-sh/ruff
+- mypy (MIT) - https://github.com/mypyc/mypy
+
+Les licences complètes des dépendances sont disponibles dans l'environnement virtuel
+après installation (uv sync) via `uv pip show --licenses <package>`.

@@ -1,0 +1,198 @@
+# Rapport d'audit de sécurité - {{ target.host if target else 'Cible inconnue' }}
+
+**Généré le :** {{ generated_at }}
+**Version du schéma :** {{ schema_version }}
+**Statut :** {% if interrupted %}⚠️ INTERROMPU (résultats partiels){% else %}Terminé{% endif %}
+
+---
+
+## 📋 PARTIE CLIENT — Résumé pour décideur non-technique
+
+### 🎯 Objectif
+Ce rapport présente les résultats d'un audit de sécurité **passif** sur l'application web **{{ target.url if target else 'N/A' }}**.
+L'audit vérifie la configuration exposée publiquement (DNS, certificat TLS, en-têtes HTTP) sans tester activement de failles.
+
+> **Légende des sévérités :**
+> - **🔴 Critique** : Risque immédiat d'exploitation, interruption de service, ou fuite de données sensible. Action requise **immédiate**.
+> - **🟠 Élevé** : Vulnérabilité exploitable dans des conditions réalistes. Correction **rapide** (jours).
+> - **🟡 Moyen** : Affaiblissement de la posture de sécurité. Correction **planifiée** (semaines).
+> - **🔵 Faible** : Information utile, risque limité. Correction **lors d'un prochain cycle**.
+> - **⚪ Informationnel** : Constat sans risque direct, pour information.
+
+### 📊 Vue d'ensemble
+
+| Sévérité | Nombre | Constats principaux |
+|----------|--------|---------------------|
+{% for sev in severity_order %}
+{% set sev_findings = findings_by_severity.get(sev, []) %}
+{% if sev_findings %}
+| {{ sev|upper }} | {{ sev_findings|length }} | {{ sev_findings[0].title }}{% if sev_findings|length > 1 %} (+{{ sev_findings|length - 1 }} autre{{ 's' if sev_findings|length > 2 else '' }}){% endif %} |
+{% endif %}
+{% endfor %}
+
+**Sévérité maximale :** {{ highest_severity|upper }}
+
+{% if ai_analysis and not ai_analysis.error %}
+### 🤖 Analyse IA (Gemini {{ ai_analysis.model_used }})
+> ⚠️ *Les éléments ci-dessous sont des **interprétations IA, à vérifier**. Ils ne modifient pas les constats techniques.*
+
+**Résumé exécutif :**
+{{ ai_analysis.summary }}
+
+**Évaluation de risque :**
+{{ ai_analysis.risk_assessment }}
+
+**Priorités d'action :**
+{{ ai_analysis.recommendations_priority }}
+
+{% for interp in ai_analysis.findings_interpretation %}
+> **Constat {{ interp.finding_id }}** : {{ interp.interpretation }}
+{% endfor %}
+{% endif %}
+
+### ✅ Points favorables
+{% set positive = [] %}
+{% for f in findings %}
+{% if f.severity.value in ['info', 'low'] and f.status.value == 'observed' %}
+{% set _ = positive.append(f) %}
+{% endif %}
+{% endfor %}
+{% if positive %}
+{% for f in positive[:5] %}
+- **{{ f.title }}** : {{ f.impact[:150] }}{% if f.impact|length > 150 %}...{% endif %}
+{% endfor %}
+{% else %}
+Aucun point favorable significatif détecté.
+{% endif %}
+
+### ⚠️ Décision attendue
+{% set critical_high = findings|selectattr('severity.value', 'in', ['critical', 'high'])|list %}
+{% if critical_high %}
+**Action requise :** {{ critical_high|length }} constat{{ 's' if critical_high|length > 1 else '' }} de sévérité **Critique ou Élevé** détecté{{ 's' if critical_high|length > 1 else '' }}.
+Correction prioritaire recommandée avant mise en production / exposition publique.
+{% else %}
+**Surveillance :** Aucun constat critique/élevé. Maintenir les bonnes pratiques et revérifier à chaque déploiement.
+{% endif %}
+
+### 📌 Limites de cet audit
+- **Passif uniquement** : Aucune tentative d'exploitation, injection, ou contournement.
+- **Surface externe** : Seule la configuration exposée publiquement est analysée.
+- **Instantané** : Résultats valables au moment du scan uniquement.
+- **Pas de test applicatif** : Logique métier, authentification, autorisation non testées.
+- **IA optionnelle** : Les interprétations IA sont indicatives, non contractuelles.
+
+---
+
+## 🔧 PARTIE DÉVELOPPEUR — Constats techniques avec preuves
+
+### 🎯 Cible
+- **URL :** {{ target.url if target else 'N/A' }}
+- **Hôte :** {{ target.host if target else 'N/A' }}
+- **Port :** {{ target.port if target else 'N/A' }}
+- **Schéma :** {{ target.scheme if target else 'N/A' }}
+- **IP directe :** {{ 'Oui' if target and target.is_ip else 'Non' }}
+
+{% if scope %}
+### 📐 Périmètre
+- **Tests actifs autorisés :** {{ 'Oui' if scope.allow_active else 'Non' }}
+- **Jeton DNS TXT :** {{ 'Configuré' if scope.dns_txt_token else 'Non configuré' }}
+- **Vérification DNS TXT :** {{ 'Réussie' if scope.dns_txt_verified else 'Non effectuée/Échouée' }}
+- **Sous-domaines autorisés :** {{ scope.subdomains|join(', ') if scope.subdomains else 'Aucun' }}
+{% endif %}
+
+### 📦 Modules exécutés
+| Module | Statut | Durée | Preuves | Erreur |
+|--------|--------|-------|---------|--------|
+{% for m in modules %}
+| {{ m.name }} | {{ m.status }} | {{ m.duration_ms }}ms | {{ m.evidence_ids|length }} | {{ m.error or '—' }} |
+{% endfor %}
+
+---
+
+### 🔍 Constats détaillés
+
+{% for sev in severity_order %}
+{% set sev_findings = findings_by_severity.get(sev, []) %}
+{% if sev_findings %}
+
+#### {{ sev|upper }} ({{ sev_findings|length }})
+
+{% for finding in sev_findings %}
+##### {{ finding.id }} — {{ finding.title }}
+
+| Propriété | Valeur |
+|-----------|--------|
+| **Sévérité** | {{ finding.severity.label_fr }} |
+| **Confiance** | {{ finding.confidence.label_fr }} |
+| **Statut** | {{ finding.status.label_fr }} |
+| **Actif** | {{ finding.asset }} |
+| **Preuves** | {{ finding.evidence_ids|join(', ') }} |
+| **Références** | {{ finding.references|join(', ') if finding.references else '—' }} |
+
+**Impact (pour le client) :**
+{{ finding.impact }}
+
+**Recommandation (pour le développeur) :**
+{{ finding.recommendation }}
+
+**Preuves citées :**
+{% for eid in finding.evidence_ids %}
+{% set ev = evidence_by_id.get(eid) %}
+{% if ev %}
+- **{{ eid }}** ({{ ev.collector }}): {{ ev.value.masked[:300] }}{% if ev.value.masked|length > 300 %}...{% endif %}
+{% else %}
+- **{{ eid }}** : *Preuve non trouvée*
+{% endif %}
+{% endfor %}
+
+{% if finding.code_location %}
+**Localisation code (suspectée, non prouvée) :**
+`{{ finding.code_location }}`
+{% endif %}
+
+---
+{% endfor %}
+{% endif %}
+{% endfor %}
+
+---
+
+### ⏭️ Contrôles non exécutés / Partiels
+{% set skipped_failed = modules|selectattr('status', 'in', ['skipped', 'failed', 'partial'])|list %}
+{% if skipped_failed %}
+| Module | Statut | Raison |
+|--------|--------|--------|
+{% for m in skipped_failed %}
+| {{ m.name }} | {{ m.status }} | {{ m.error or 'Non spécifié' }} |
+{% endfor %}
+{% else %}
+Tous les modules MVP ont été exécutés avec succès.
+{% endif %}
+
+---
+
+### 📎 Annexe technique
+
+#### Schéma des données
+- **schema_version** : {{ schema_version }}
+- **Target** : {{ target.to_dict()|tojson if target else 'null' }}
+- **Scope** : {{ scope.to_dict()|tojson if scope else 'null' }}
+- **Modules** : {{ modules|tojson }}
+- **Evidence count** : {{ evidence_by_id|length }}
+- **Findings count** : {{ findings|length }}
+
+#### Codes de sortie
+- `0` : Succès, aucun constat au-dessus du seuil (par défaut: medium)
+- `1` : Constats détectés au-dessus du seuil
+- `2` : Erreur technique (cible invalide, timeout, etc.)
+- `3` : Cible refusée (anti-SSRF, périmètre non autorisé)
+
+#### Confidentialité
+- Les rapports sont écrits en permissions restreintes (600).
+- Données sensibles masquées **avant** écriture (cookies, tokens, IPs privées, emails).
+- Preuves brutes non incluses par défaut (`include_raw_evidence=false`).
+- Analyse IA : seules les preuves **masquées** sont envoyées.
+
+---
+
+*Rapport généré par secscan v0.1 — Outil d'audit de sécurité passif pour applications web*
